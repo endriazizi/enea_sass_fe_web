@@ -1,9 +1,13 @@
+// src/app/icons.ts
+// Registra le icone che usiamo nel menu (riduce sorprese e 404 a runtime).
 import { addIcons } from 'ionicons';
 import { home, list, addCircle } from 'ionicons/icons';
 
-let registered = false;
 export function registerAppIcons() {
-  if (registered) return;
-  addIcons({ home, list, 'add-circle': addCircle });
-  registered = true;
+  // 🔧 Mappa nome → SVG
+  addIcons({
+    home,
+    list,
+    'add-circle': addCircle,
+  });
 }

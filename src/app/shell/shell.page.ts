@@ -1,8 +1,8 @@
 // ShellPage = layout principale (header + split-pane + menu + router-outlet)
-// Qui mettiamo il MENÙ inline per evitare qualsiasi problema di import/visibilità.
-// - contentId deve combaciare tra <ion-menu> e il contenitore dei contenuti.
+// Qui definiamo il menù inline per massima robustezza.
+// - contentId deve combaciare tra <ion-menu> e il contenitore contenuti.
 // - Items del menù definiti qui (Dashboard, Lista, Nuova).
-// - Logout via metodo (niente rotta fantasma).
+// - Logout via metodo (nessuna rotta “fantasma”).
 
 import { Component, inject } from '@angular/core';
 import { CommonModule, NgFor } from '@angular/common';
@@ -24,7 +24,7 @@ type MenuItem = { label: string; path: string; icon?: string };
     // Ionic
     IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonMenuButton,
     IonSplitPane, IonMenu, IonContent, IonList, IonMenuToggle, IonItem, IonIcon, IonLabel,
-    // Router outlet area
+    // Router outlet
     RouterOutlet,
   ],
   templateUrl: './shell.page.html',
@@ -34,7 +34,7 @@ export class ShellPage {
   private auth = inject(AuthService);
   private router = inject(Router);
 
-  // 🔖 Voci del menù (rotta/link e icona)
+  // 🔖 Voci del menù (rotta + icona)
   items: MenuItem[] = [
     { label: 'Dashboard',            path: '/diagnostics',      icon: 'home' },
     { label: 'Lista prenotazioni',   path: '/reservations',     icon: 'list' },
