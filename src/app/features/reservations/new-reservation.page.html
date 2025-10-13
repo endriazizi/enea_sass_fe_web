@@ -1,0 +1,92 @@
+<!-- src/app/features/reservations/new-reservation.page.html -->
+<!--
+Form chiaro e lineare.
+- Datetime inline (niente modal): massima semplicità e zero sorprese.
+- Sala → carica Tavoli; la select Tavoli è disabilitata finché non c’è una sala selezionata o non arrivano tavoli.
+- Il BE calcola end_at: qui chiediamo solo start_at.
+-->
+
+<ion-header>
+  <ion-toolbar>
+    <ion-title>Nuova prenotazione</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div style="max-width:720px; margin:0 auto; padding:16px;">
+    <form [formGroup]="form" (ngSubmit)="onSubmit()">
+
+      <ion-item>
+        <ion-label position="stacked">Nome</ion-label>
+        <ion-input formControlName="customer_first" placeholder="Mario"></ion-input>
+      </ion-item>
+
+      <ion-item style="margin-top:8px;">
+        <ion-label position="stacked">Cognome</ion-label>
+        <ion-input formControlName="customer_last" placeholder="Rossi"></ion-input>
+      </ion-item>
+
+      <ion-item style="margin-top:8px;">
+        <ion-label position="stacked">Telefono</ion-label>
+        <ion-input formControlName="phone" placeholder="+39 ..."></ion-input>
+      </ion-item>
+
+      <ion-item style="margin-top:8px;">
+        <ion-label position="stacked">Email</ion-label>
+        <ion-input formControlName="email" type="email" placeholder="mario@example.com"></ion-input>
+      </ion-item>
+      <ion-note *ngIf="emailCtrl.invalid && (emailCtrl.dirty || emailCtrl.touched)" color="danger" style="margin-left:8px;">
+        Email non valida
+      </ion-note>
+
+      <ion-item style="margin-top:12px;">
+        <ion-label position="stacked">Coperti</ion-label>
+        <ion-input formControlName="party_size" type="number" min="1"></ion-input>
+      </ion-item>
+
+      <!-- Date/Time semplice (inline) -->
+      <div style="margin-top:12px;">
+        <ion-label>Data e ora</ion-label>
+        <ion-datetime
+          formControlName="start_at"
+          presentation="date-time"
+          preferWheel="true">
+        </ion-datetime>
+      </div>
+      <ion-note *ngIf="startCtrl.invalid && (startCtrl.dirty || startCtrl.touched)" color="danger" style="margin-left:8px;">
+        Data/ora obbligatorie
+      </ion-note>
+
+      <!-- Sala -->
+      <ion-item style="margin-top:12px;">
+        <ion-label position="stacked">Sala</ion-label>
+        <ion-select formControlName="room_id" interface="popover" placeholder="Seleziona sala">
+          <ion-select-option *ngFor="let r of rooms()" [value]="r.id">{{ r.name }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <!-- Tavolo -->
+      <ion-item style="margin-top:8px;">
+        <ion-label position="stacked">Tavolo</ion-label>
+        <ion-select
+          formControlName="table_id"
+          interface="popover"
+          placeholder="Seleziona tavolo"
+          [disabled]="!form.value.room_id || !tables().length">
+          <ion-select-option *ngFor="let t of tables()" [value]="t.id">
+            Tavolo {{ t.table_number || t.label || t.id }} ({{ t.capacity || '?' }})
+          </ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item style="margin-top:12px;">
+        <ion-label position="stacked">Note</ion-label>
+        <ion-textarea formControlName="notes" autoGrow="true" placeholder="Es. intolleranze, richieste..."></ion-textarea>
+      </ion-item>
+
+      <ion-button expand="block" type="submit" [disabled]="loading() || form.invalid" style="margin-top:16px;">
+        {{ loading() ? 'Creazione…' : 'Crea prenotazione' }}
+      </ion-button>
+    </form>
+  </div>
+</ion-content>

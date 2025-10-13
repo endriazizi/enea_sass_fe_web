@@ -1,0 +1,11 @@
+/* Evidenzia la voce attiva */
+ion-item.ion-activated {
+  --background: rgba(56, 128, 255, 0.12);
+}
+
+/* ❌ RIMUOVI la vecchia regola che nascondeva l’hamburger su desktop
+.mobile-only { display: none; }
+@media (max-width: 991px) {
+  .mobile-only { display: flex; }
+}
+*/

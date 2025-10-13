@@ -1,0 +1,87 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>Prenotazioni</ion-title>
+    <ion-buttons slot="end">
+      <ion-button routerLink="/reservations/new" routerDirection="forward">Nuova</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <!-- Filtri rapidi -->
+  <div style="padding: 12px;">
+    <ion-segment [value]="rangePreset()" (ionChange)="onPresetChange($event)" mode="md">
+      <ion-segment-button value="today">Oggi</ion-segment-button>
+      <ion-segment-button value="7d">Ultimi 7 giorni</ion-segment-button>
+      <ion-segment-button value="all">Tutte</ion-segment-button>
+    </ion-segment>
+
+    <div style="height: 8px;"></div>
+
+    <ion-segment [value]="status()" (ionChange)="onStatusChange($event)" mode="md">
+      <ion-segment-button value="all">Tutti</ion-segment-button>
+      <ion-segment-button value="pending">In attesa</ion-segment-button>
+      <ion-segment-button value="accepted">Accettate</ion-segment-button>
+      <ion-segment-button value="rejected">Rifiutate</ion-segment-button>
+      <ion-segment-button value="cancelled">Cancellate</ion-segment-button>
+    </ion-segment>
+
+    <div style="height: 8px;"></div>
+
+    <ion-searchbar
+      placeholder="Cerca per nome / telefono / email"
+      [value]="q()"
+      (ionInput)="onSearchChange($event)"
+      (ionClear)="clearSearch()"
+      showCancelButton="never"
+      mode="md">
+    </ion-searchbar>
+  </div>
+
+  <!-- Pull to refresh -->
+  <ion-refresher slot="fixed" (ionRefresh)="load($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  <!-- Error -->
+  <div *ngIf="error()" style="padding: 12px; color:#dc2626;">
+    {{ error() }}
+  </div>
+
+  <!-- Lista -->
+  <ion-list *ngIf="!error()">
+    <ion-item button detail="false" *ngFor="let r of rows(); trackBy: trackById">
+      <ion-label>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <b>{{ r.customer_first || '—' }} {{ r.customer_last || '' }}</b>
+          <ion-badge [color]="getStatusColor(r.status)">{{ r.status }}</ion-badge>
+        </div>
+
+        <div style="font-size: 13px; margin-top:2px;">
+          {{ r.phone || '—' }}
+          <span *ngIf="r.email" style="opacity:.6"> &middot; {{ r.email }}</span>
+          <span style="opacity:.6"> &middot; {{ r.party_size }} coperti</span>
+        </div>
+
+        <div style="font-size: 12px; margin-top:2px; opacity:.8;">
+          {{ r.start_at | date:'short' }} → {{ r.end_at | date:'short' }}
+          <span *ngIf="r.table_number"> &middot; Tavolo {{ r.table_number }}</span>
+        </div>
+
+        <div *ngIf="r.notes" style="margin-top:4px; opacity:.7;">
+          Note: {{ r.notes }}
+        </div>
+      </ion-label>
+    </ion-item>
+  </ion-list>
+
+  <!-- Empty state -->
+  <div *ngIf="!loading() && !error() && !rows().length" style="padding: 12px; opacity:.7;">
+    Nessuna prenotazione trovata per i filtri selezionati.
+  </div>
+
+  <!-- Azioni -->
+  <div style="padding: 12px;">
+    <ion-button fill="outline" size="small" (click)="load()">Ricarica</ion-button>
+  </div>
+</ion-content>

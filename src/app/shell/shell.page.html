@@ -1,0 +1,44 @@
+<!-- Header superiore -->
+<ion-header>
+  <ion-toolbar>
+    <!-- 👇 Togli “mobile-only” e metti autoHide="false" -->
+    <ion-buttons slot="start">
+      <ion-menu-button [autoHide]="false"></ion-menu-button>
+    </ion-buttons>
+
+    <ion-title>Admin</ion-title>
+
+    <ion-buttons slot="end">
+      <ion-button (click)="onLogout()">Logout</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<!-- Split pane: menu a sinistra, contenuti a destra -->
+<!-- Va benissimo così: su desktop (>=992px) il menu è visibile a sinistra -->
+<ion-split-pane when="(min-width: 992px)" contentId="main-content">
+  <!-- SIDEMENU -->
+  <ion-menu contentId="main-content" type="overlay">
+    <ion-header>
+      <ion-toolbar>
+        <ion-title>Menu</ion-title>
+      </ion-toolbar>
+    </ion-header>
+
+    <ion-content>
+      <ion-list>
+        <ion-menu-toggle auto-hide="true" *ngFor="let item of items">
+          <ion-item button [routerLink]="item.path" routerLinkActive="ion-activated">
+            <ion-icon slot="start" *ngIf="item.icon" [name]="item.icon"></ion-icon>
+            <ion-label>{{ item.label }}</ion-label>
+          </ion-item>
+        </ion-menu-toggle>
+      </ion-list>
+    </ion-content>
+  </ion-menu>
+
+  <!-- AREA CONTENUTI -->
+  <ion-content id="main-content">
+    <router-outlet></router-outlet>
+  </ion-content>
+</ion-split-pane>
