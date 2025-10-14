@@ -1,5 +1,5 @@
 🧾 DUMP MENÙ FE ▶️ /c/Users/Endri Azizi/progetti-dev/PROVA/admin-pwa
-⏱  Mon, Oct 13, 2025  3:26:01 PM
+⏱  Tue, Oct 14, 2025 12:14:46 AM
 
 📦 package.json (deps rilevanti)
 {
@@ -404,52 +404,102 @@ return throwError(() => err);
 ────────────────────────────────────────────────────────
 📄 FILE: src/app/shell/shell.page.ts
 ────────────────────────────────────────────────────────
-// ShellPage = layout principale (header + split-pane + menu + router-outlet)
-// Qui mettiamo il MENÙ inline per evitare qualsiasi problema di import/visibilità.
-// - contentId deve combaciare tra <ion-menu> e il contenitore dei contenuti.
-// - Items del menù definiti qui (Dashboard, Lista, Nuova).
-// - Logout via metodo (niente rotta fantasma).
-
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule, NgFor } from '@angular/common';
 import {
   IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonMenuButton,
-  IonSplitPane, IonMenu, IonContent, IonList, IonMenuToggle, IonItem, IonIcon, IonLabel
-} from '@ionic/angular/standalone';
+  IonSplitPane, IonMenu, IonContent, IonList, IonMenuToggle, IonItem, IonIcon, IonLabel, IonBadge } from '@ionic/angular/standalone';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
+import { ReservationsApi } from '../core/reservations/reservations.service';
 
-type MenuItem = { label: string; path: string; icon?: string };
+// === INIZIO MODIFICA (tipizzazione MenuItem con 'badge?') ===
+// ✅ Aggiunto: interfaccia forte per gli item del menu, con 'badge' opzionale.
+//    Così il template può leggere item.badge senza errori TS.
+interface MenuItem {
+  label: string;
+  path: string;
+  icon?: string;
+  badge?: boolean; // <- opzionale: se true, mostro il badge sul lato destro
+}
+// === FINE MODIFICA ===
+
+// type MenuItem = { label: string; path: string; icon?: string };
 
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [
+  imports: [IonBadge, 
     // Angular
     CommonModule, NgFor, RouterLink, RouterLinkActive,
     // Ionic
     IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonMenuButton,
     IonSplitPane, IonMenu, IonContent, IonList, IonMenuToggle, IonItem, IonIcon, IonLabel,
-    // Router outlet area
+    // Router outlet
     RouterOutlet,
   ],
   templateUrl: './shell.page.html',
   styleUrls: ['./shell.page.scss'],
 })
+
+
 export class ShellPage {
   private auth = inject(AuthService);
   private router = inject(Router);
+   private api = inject(ReservationsApi);
 
-  // 🔖 Voci del menù (rotta/link e icona)
+  // 🔖 Voci del menù (rotta + icona)
   items: MenuItem[] = [
     { label: 'Dashboard',            path: '/diagnostics',      icon: 'home' },
-    { label: 'Lista prenotazioni',   path: '/reservations',     icon: 'list' },
+    { label: 'Lista prenotazioni',   path: '/reservations',     icon: 'list' ,   badge: true },
     { label: 'Nuova prenotazione',   path: '/reservations/new', icon: 'add-circle' },
+    
   ];
+// === INIZIO MODIFICA (badge "In attesa") ===
+  // ✅ Aggiunto: signal con il numero di prenotazioni 'pending' di oggi.
+  pendingToday = signal<number>(0);
+
+  // Aggiorno il badge all'avvio e ogni 60s (leggero).
+  private timer: any;
 
   constructor() {
-    console.log('🧭 [Shell] menu items:', this.items);
+    this.refreshPendingBadge();
+    this.timer = setInterval(() => this.refreshPendingBadge(), 60_000);
+      console.log('🧭 [Shell] menu items:', this.items);
   }
+
+  ngOnDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  // Calcolo YYYY-MM-DD locale (coerente con FE → BE)
+  private todayISO(): string {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  // Chiama il BE per aggiornare il conteggio; log a emoji per debug veloce
+  refreshPendingBadge() {
+    const from = this.todayISO();
+    const to = from;
+    this.api.countByStatus({ from, to }).subscribe({
+      next: (res) => {
+        const n = Number(res?.pending ?? 0);
+        this.pendingToday.set(n);
+        console.log('🟡 [Shell] pending today =', n);
+      },
+      error: (err) => {
+        console.warn('⚠️ [Shell] countByStatus KO', err);
+        this.pendingToday.set(0);
+      }
+    });
+  }
+  // === FINE MODIFICA ===
+
+
 
   onLogout() {
     console.log('🔐 [Shell] logout()');
@@ -464,7 +514,7 @@ export class ShellPage {
 <!-- Header superiore -->
 <ion-header>
   <ion-toolbar>
-    <!-- 👇 Togli “mobile-only” e metti autoHide="false" -->
+    <!-- 🔧 In desktop vogliamo vedere SEMPRE l’hamburger -->
     <ion-buttons slot="start">
       <ion-menu-button [autoHide]="false"></ion-menu-button>
     </ion-buttons>
@@ -477,8 +527,8 @@ export class ShellPage {
   </ion-toolbar>
 </ion-header>
 
-<!-- Split pane: menu a sinistra, contenuti a destra -->
-<!-- Va benissimo così: su desktop (>=992px) il menu è visibile a sinistra -->
+<!-- Layout a due colonne: menu a sinistra, contenuti a destra -->
+<!-- when="(min-width: 992px)" => da 992px in su il menu resta sempre visibile -->
 <ion-split-pane when="(min-width: 992px)" contentId="main-content">
   <!-- SIDEMENU -->
   <ion-menu contentId="main-content" type="overlay">
@@ -490,17 +540,26 @@ export class ShellPage {
 
     <ion-content>
       <ion-list>
-        <ion-menu-toggle auto-hide="true" *ngFor="let item of items">
+        <!-- 🧠 TRUCCO: [autoHide]="false"
+             Se lasci auto-hide="true", in split-pane (desktop) gli item si nascondono! -->
+        <ion-menu-toggle [autoHide]="false" *ngFor="let item of items">
           <ion-item button [routerLink]="item.path" routerLinkActive="ion-activated">
+            <!-- Le icone appaiono se sono state registrate (vedi icons.ts) -->
             <ion-icon slot="start" *ngIf="item.icon" [name]="item.icon"></ion-icon>
             <ion-label>{{ item.label }}</ion-label>
+                        <!-- === INIZIO MODIFICA (badge "In attesa") === -->
+            <!-- ✅ Aggiunto: se la voce è la lista prenotazioni (item.badge true) mostro il badge -->
+            <ion-badge *ngIf="item.badge && pendingToday() > 0" slot="end" color="warning">
+              {{ pendingToday() }}
+            </ion-badge>
+            <!-- === FINE MODIFICA === -->
           </ion-item>
         </ion-menu-toggle>
       </ion-list>
     </ion-content>
   </ion-menu>
 
-  <!-- AREA CONTENUTI -->
+  <!-- AREA CONTENUTI (deve avere lo stesso id di contentId sopra) -->
   <ion-content id="main-content">
     <router-outlet></router-outlet>
   </ion-content>
@@ -509,12 +568,13 @@ export class ShellPage {
 ────────────────────────────────────────────────────────
 📄 FILE: src/app/shell/shell.page.scss
 ────────────────────────────────────────────────────────
-/* Evidenzia la voce attiva */
+/* Evidenzia la voce attiva in lista */
 ion-item.ion-activated {
   --background: rgba(56, 128, 255, 0.12);
 }
 
-/* ❌ RIMUOVI la vecchia regola che nascondeva l’hamburger su desktop
+/* (Se avevi regole “mobile-only” che nascondevano l’hamburger su desktop, rimuovile) */
+/*
 .mobile-only { display: none; }
 @media (max-width: 991px) {
   .mobile-only { display: flex; }
@@ -1223,6 +1283,17 @@ export interface NewReservationDto {
   client_token?: string | null;
 }
 
+// === INIZIO MODIFICA (CountByStatus types) ===
+// ✅ Aggiunto: risposta per conteggi per status (usata nel badge)
+export interface CountByStatusResponse {
+  pending?: number;
+  accepted?: number;
+  rejected?: number;
+  cancelled?: number;
+  total?: number;
+}
+// === FINE MODIFICA ===
+
 @Injectable({ providedIn: 'root' })
 export class ReservationsApi {
   private http = inject(HttpClient);
@@ -1272,6 +1343,31 @@ export class ReservationsApi {
       { status }
     );
   }
+
+    // === INIZIO MODIFICA (countByStatus) ===
+  // ✅ Aggiunto: chiama il BE per avere il conteggio per status.
+  //    - params.from / params.to: 'YYYY-MM-DD'
+  //    - Ritorna { pending, accepted, rejected, cancelled, total }
+  countByStatus(params: { from?: string; to?: string }) {
+    const httpParams = new HttpParams({ fromObject: cleanParams(params) });
+    return this.http.get<CountByStatusResponse>(`${this.base}/reservations/count-by-status`, {
+      params: httpParams
+    });
+  }
+  // === FINE MODIFICA ===
+
+}
+
+
+
+// Helper piccolo: toglie undefined/null
+function cleanParams<T extends Record<string, any>>(p: T): Record<string, string> {
+  const out: Record<string, string> = {};
+  Object.keys(p || {}).forEach(k => {
+    const v = (p as any)[k];
+    if (v !== undefined && v !== null && String(v).trim() !== '') out[k] = String(v);
+  });
+  return out;
 }
 
 // Converte i filtri in stringhe per HttpParams (ignora vuoti/"all")
@@ -1283,6 +1379,8 @@ function toStringParams(q: ReservationQuery): Record<string, string> {
   if (q.q) out['q'] = String(q.q);
   return out;
 }
+
+
 
 ────────────────────────────────────────────────────────
 📄 FILE: src/app/core/reservations/reservations.service.ts
@@ -1383,6 +1481,17 @@ export interface NewReservationDto {
   client_token?: string | null;
 }
 
+// === INIZIO MODIFICA (CountByStatus types) ===
+// ✅ Aggiunto: risposta per conteggi per status (usata nel badge)
+export interface CountByStatusResponse {
+  pending?: number;
+  accepted?: number;
+  rejected?: number;
+  cancelled?: number;
+  total?: number;
+}
+// === FINE MODIFICA ===
+
 @Injectable({ providedIn: 'root' })
 export class ReservationsApi {
   private http = inject(HttpClient);
@@ -1432,6 +1541,31 @@ export class ReservationsApi {
       { status }
     );
   }
+
+    // === INIZIO MODIFICA (countByStatus) ===
+  // ✅ Aggiunto: chiama il BE per avere il conteggio per status.
+  //    - params.from / params.to: 'YYYY-MM-DD'
+  //    - Ritorna { pending, accepted, rejected, cancelled, total }
+  countByStatus(params: { from?: string; to?: string }) {
+    const httpParams = new HttpParams({ fromObject: cleanParams(params) });
+    return this.http.get<CountByStatusResponse>(`${this.base}/reservations/count-by-status`, {
+      params: httpParams
+    });
+  }
+  // === FINE MODIFICA ===
+
+}
+
+
+
+// Helper piccolo: toglie undefined/null
+function cleanParams<T extends Record<string, any>>(p: T): Record<string, string> {
+  const out: Record<string, string> = {};
+  Object.keys(p || {}).forEach(k => {
+    const v = (p as any)[k];
+    if (v !== undefined && v !== null && String(v).trim() !== '') out[k] = String(v);
+  });
+  return out;
 }
 
 // Converte i filtri in stringhe per HttpParams (ignora vuoti/"all")
@@ -1444,18 +1578,21 @@ function toStringParams(q: ReservationQuery): Record<string, string> {
   return out;
 }
 
+
+
 🔍 CHECK rapidi (contentId, ion-menu, RouterLink, IonIcon registrati)
   - contentId in shell.page.html:
 19:<ion-split-pane when="(min-width: 992px)" contentId="main-content">
 21:  <ion-menu contentId="main-content" type="overlay">
+49:  <!-- AREA CONTENUTI (deve avere lo stesso id di contentId sopra) -->
 
   - ion-menu in shell.page.html:
 6:      <ion-menu-button [autoHide]="false"></ion-menu-button>
 21:  <ion-menu contentId="main-content" type="overlay">
-30:        <ion-menu-toggle auto-hide="true" *ngFor="let item of items">
+32:        <ion-menu-toggle [autoHide]="false" *ngFor="let item of items">
 
   - routerLink in shell.page.html:
-31:          <ion-item button [routerLink]="item.path" routerLinkActive="ion-activated">
+33:          <ion-item button [routerLink]="item.path" routerLinkActive="ion-activated">
 
   - IonIcon registrazioni (addIcons) in main.ts/shell.page.ts:
 

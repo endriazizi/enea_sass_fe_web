@@ -94,6 +94,17 @@ export interface NewReservationDto {
   client_token?: string | null;
 }
 
+// === INIZIO MODIFICA (CountByStatus types) ===
+// ✅ Aggiunto: risposta per conteggi per status (usata nel badge)
+export interface CountByStatusResponse {
+  pending?: number;
+  accepted?: number;
+  rejected?: number;
+  cancelled?: number;
+  total?: number;
+}
+// === FINE MODIFICA ===
+
 @Injectable({ providedIn: 'root' })
 export class ReservationsApi {
   private http = inject(HttpClient);
@@ -143,6 +154,31 @@ export class ReservationsApi {
       { status }
     );
   }
+
+    // === INIZIO MODIFICA (countByStatus) ===
+  // ✅ Aggiunto: chiama il BE per avere il conteggio per status.
+  //    - params.from / params.to: 'YYYY-MM-DD'
+  //    - Ritorna { pending, accepted, rejected, cancelled, total }
+  countByStatus(params: { from?: string; to?: string }) {
+    const httpParams = new HttpParams({ fromObject: cleanParams(params) });
+    return this.http.get<CountByStatusResponse>(`${this.base}/reservations/count-by-status`, {
+      params: httpParams
+    });
+  }
+  // === FINE MODIFICA ===
+
+}
+
+
+
+// Helper piccolo: toglie undefined/null
+function cleanParams<T extends Record<string, any>>(p: T): Record<string, string> {
+  const out: Record<string, string> = {};
+  Object.keys(p || {}).forEach(k => {
+    const v = (p as any)[k];
+    if (v !== undefined && v !== null && String(v).trim() !== '') out[k] = String(v);
+  });
+  return out;
 }
 
 // Converte i filtri in stringhe per HttpParams (ignora vuoti/"all")
@@ -154,3 +190,5 @@ function toStringParams(q: ReservationQuery): Record<string, string> {
   if (q.q) out['q'] = String(q.q);
   return out;
 }
+
+
