@@ -5,16 +5,15 @@
 // LOGICA:
 // - Carico le SALE all’avvio (GET /api/rooms).
 // - Quando l’utente seleziona una SALA → carico i TAVOLI di quella sala (GET /api/tables/by-room/:id).
-// - start_at è una ISO string fornita da ion-datetime inline (niente modal).
+// - start_at è una ISO string (UTC) generata dai bottoni rapidi o dal datetime inline.
 // - end_at non la chiediamo: la calcola il BE secondo regole da env (pranzo/cena).
 // - In caso di successo → redirect alla LISTA prenotazioni (/reservations).
 //
 // NOTE IMPORTANTI:
-// - Usa il service ReservationsApi dal path CORRETTO: '../../core/api/reservations/reservations.service'.
-// - Ho aggiunto log prima e dopo le chiamate API per vedere chiaramente cosa succede.
+// - Usa il service ReservationsApi dal path CORRETTO.
 // - La select Tavoli è disabilitata finché non selezioni la Sala o finché la lista tavoli è vuota.
 
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, computed } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -25,10 +24,11 @@ import { NgIf, NgFor } from '@angular/common';
 import {
   IonContent, IonHeader, IonToolbar, IonTitle,
   IonItem, IonLabel, IonInput, IonButton, IonSelect, IonSelectOption,
-  IonTextarea, IonDatetime, IonNote, IonList
+  IonTextarea, IonDatetime, IonNote, IonList,
+  IonSegment, IonSegmentButton
 } from '@ionic/angular/standalone';
 
-// ⚠️ IMPORT del service (path allineato alla struttura core/api/…)
+// ⚠️ IMPORT del service
 import { ReservationsApi, Room, Table } from '../../core/reservations/reservations.service';
 
 @Component({
@@ -41,7 +41,8 @@ import { ReservationsApi, Room, Table } from '../../core/reservations/reservatio
     // Ionic
     IonContent, IonHeader, IonToolbar, IonTitle,
     IonItem, IonLabel, IonInput, IonButton, IonSelect, IonSelectOption,
-    IonTextarea, IonDatetime, IonNote, IonList
+    IonTextarea, IonDatetime, IonNote, IonList,
+    IonSegment, IonSegmentButton
   ]
 })
 export class NewReservationPage {
@@ -54,19 +55,82 @@ export class NewReservationPage {
   rooms   = signal<Room[]>([]);
   tables  = signal<Table[]>([]);
 
-  // Form reattivo: campi base. start_at è ISO generata da <ion-datetime>.
+  // Form reattivo
   form = this.fb.group({
     customer_first: [''],
     customer_last : [''],
     phone         : [''],
     email         : ['', Validators.email],
     party_size    : [1,  [Validators.required, Validators.min(1)]],
-    start_at      : ['', [Validators.required]],  // ISO (es. 2025-10-12T12:30)
+    start_at      : ['', [Validators.required]],  // ISO UTC (es. 2025-10-12T12:30:00.000Z)
     end_at        : [''],                         // opzionale (BE la calcola)
     room_id       : [null as number | null],
     table_id      : [null as number | null],
     notes         : ['']
   });
+
+  // === Selettore veloce data/ora ==================================================
+  // 7 giorni (oggi → +6)
+  days = signal<{ iso: string; weekday: string; day: string; month: string }[]>(
+    buildNextDays(7)
+  );
+
+  // giorno selezionato (YYYY-MM-DD)
+  selectedDateISO = signal(this.days()[0].iso);
+
+  // slot orari (personalizzabili)
+  lunchSlots  = buildTimeRange('12:00', '15:00', 30); // ogni 30'
+  dinnerSlots = buildTimeRange('19:00', '22:30', 30);
+
+  // ora selezionata (HH:mm)
+  selectedTime = signal<string | null>(null);
+
+  // calendario avanzato (fallback)
+  showAdvanced = signal(false);
+
+  // label umana tipo "martedì 14/10/2025"
+  selectedDateHuman = computed(() =>
+    new Intl.DateTimeFormat('it-IT', {
+      weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'
+    }).format(new Date(this.selectedDateISO() + 'T00:00:00'))
+  );
+
+  // valorizzazione per il datetime avanzato
+  advancedValue = computed(() => {
+    const d = this.selectedDateISO();
+    const t = this.selectedTime();
+    return t ? `${d}T${t}:00` : `${d}T12:00:00`; // default mezzogiorno
+  });
+
+  onSelectDate(ev: CustomEvent) {
+    const val = (ev.detail as any).value as string;
+    this.selectedDateISO.set(val);
+    this.selectedTime.set(null);
+    this.form.patchValue({ start_at: '' }); // pulisco: serve anche per validazione
+  }
+
+  onSelectTime(t: string) {
+    this.selectedTime.set(t);
+    // Combino data + ora locale e salvo in ISO UTC nel form
+    const isoUTC = localDateTimeToUTCISO(this.selectedDateISO(), t);
+    this.form.patchValue({ start_at: isoUTC });
+  }
+
+  toggleAdvanced() {
+    this.showAdvanced.set(!this.showAdvanced());
+  }
+
+  // Quando l'utente sceglie dal calendario avanzato
+  onAdvancedPick(ev: CustomEvent) {
+    const isoLocal = (ev.detail as any).value as string; // es. "2025-10-14T20:00:00"
+    if (!isoLocal) return;
+    const [d, time] = isoLocal.split('T');
+    const hhmm = (time || '').slice(0, 5); // "HH:mm"
+    this.selectedDateISO.set(d);
+    this.selectedTime.set(hhmm);
+    const isoUTC = localDateTimeToUTCISO(d, hhmm);
+    this.form.patchValue({ start_at: isoUTC });
+  }
 
   // Helper getter per validazioni UI
   get startCtrl() { return this.form.controls.start_at; }
@@ -143,7 +207,7 @@ export class NewReservationPage {
         phone         : v.phone?.trim() || null,
         email         : v.email?.trim() || null,
         party_size    : v.party_size!,
-        start_at      : v.start_at!,          // ISO locale; il BE normalizza e calcola end_at
+        start_at      : v.start_at!,          // ISO UTC; il BE calcola end_at
         end_at        : v.end_at || null,     // opzionale (non necessaria)
         notes         : v.notes?.trim() || null,
         table_id      : v.table_id || null
@@ -163,4 +227,55 @@ export class NewReservationPage {
       this.loading.set(false);
     }
   }
+}
+
+// ========================= Helper functions (fuori dalla classe) =========================
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+// Costruisce N giorni da oggi
+function buildNextDays(n: number) {
+  const out: { iso: string; weekday: string; day: string; month: string }[] = [];
+  const fmtWeek = new Intl.DateTimeFormat('it-IT', { weekday: 'short' });
+  const fmtDay  = new Intl.DateTimeFormat('it-IT', { day: '2-digit' });
+  const fmtMon  = new Intl.DateTimeFormat('it-IT', { month: '2-digit' });
+  const fmtIso  = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  for (let i = 0; i < n; i++) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + i);
+    out.push({
+      iso: fmtIso(d),
+      weekday: fmtWeek.format(d), // es. "mar"
+      day: fmtDay.format(d),      // "14"
+      month: fmtMon.format(d)     // "10"
+    });
+  }
+  return out;
+}
+
+// Crea slot orari tra start e end inclusi, step in minuti (formato "HH:mm")
+function buildTimeRange(startHHmm: string, endHHmm: string, stepMin: number) {
+  const [sh, sm] = startHHmm.split(':').map(Number);
+  const [eh, em] = endHHmm.split(':').map(Number);
+  const t = new Date(); t.setSeconds(0, 0);
+  t.setHours(sh, sm, 0, 0);
+  const end = new Date(); end.setSeconds(0, 0);
+  end.setHours(eh, em, 0, 0);
+  const out: string[] = [];
+  while (t <= end) {
+    out.push(`${pad(t.getHours())}:${pad(t.getMinutes())}`);
+    t.setMinutes(t.getMinutes() + stepMin);
+  }
+  return out;
+}
+
+// Converte data (YYYY-MM-DD) + ora (HH:mm) locale in ISO UTC per il BE
+function localDateTimeToUTCISO(dateISO: string, hhmm: string) {
+  const [H, M] = hhmm.split(':').map(Number);
+  const [Y, Mo, D] = dateISO.split('-').map(Number);
+  const d = new Date(Y, (Mo - 1), D, H, M, 0, 0); // locale
+  return d.toISOString(); // ISO con 'Z' (UTC)
 }

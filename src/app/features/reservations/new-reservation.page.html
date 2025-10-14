@@ -45,14 +45,76 @@ Form chiaro e lineare.
       </ion-item>
 
       <!-- Date/Time semplice (inline) -->
-      <div style="margin-top:12px;">
-        <ion-label>Data e ora</ion-label>
-        <ion-datetime
-          formControlName="start_at"
-          presentation="date-time"
-          preferWheel="true">
-        </ion-datetime>
+
+      <!-- Data (7 bottoni) + Orari rapidi -->
+<div style="margin-top:12px;">
+  <ion-label>Data</ion-label>
+
+  <!-- 7 giorni scrollabili -->
+  <ion-segment [value]="selectedDateISO()" (ionChange)="onSelectDate($event)" mode="md" scrollable="true">
+    <ion-segment-button *ngFor="let d of days()" [value]="d.iso">
+      <div style="display:flex;flex-direction:column;align-items:center;line-height:1;">
+        <small style="opacity:.8">{{ d.weekday }}</small>
+        <b>{{ d.day }}</b>
+        <small style="opacity:.6">{{ d.month }}</small>
       </div>
+    </ion-segment-button>
+  </ion-segment>
+
+  <div style="height:10px"></div>
+
+  <ion-label>Orario</ion-label>
+
+  <!-- PRANZO -->
+  <div *ngIf="lunchSlots.length" style="margin-top:6px;">
+    <div style="font-size:12px; opacity:.7; margin:4px 0;">Pranzo</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <ion-button
+        *ngFor="let t of lunchSlots"
+        [fill]="selectedTime()===t ? 'solid' : 'outline'"
+        size="small"
+        (click)="onSelectTime(t)">
+        {{ t }}
+      </ion-button>
+    </div>
+  </div>
+
+  <!-- CENA -->
+  <div *ngIf="dinnerSlots.length" style="margin-top:10px;">
+    <div style="font-size:12px; opacity:.7; margin:4px 0;">Cena</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <ion-button
+        *ngFor="let t of dinnerSlots"
+        [fill]="selectedTime()===t ? 'solid' : 'outline'"
+        size="small"
+        (click)="onSelectTime(t)">
+        {{ t }}
+      </ion-button>
+    </div>
+  </div>
+
+  <!-- Stato selezione -->
+  <ion-note *ngIf="form.value.start_at" color="primary" style="display:block;margin-top:8px;">
+    Selezionato: {{ selectedDateHuman() }}, {{ selectedTime() }}
+  </ion-note>
+
+  <!-- Fallback: calendario avanzato -->
+  <div style="margin-top:10px;">
+    <ion-button fill="clear" size="small" (click)="toggleAdvanced()">
+      {{ showAdvanced() ? 'Chiudi calendario' : 'Scegli da calendario' }}
+    </ion-button>
+    <div *ngIf="showAdvanced()">
+      <ion-datetime
+        [value]="advancedValue()"
+        (ionChange)="onAdvancedPick($event)"
+        presentation="date-time"
+        preferWheel="true">
+      </ion-datetime>
+    </div>
+  </div>
+</div>
+
+
       <ion-note *ngIf="startCtrl.invalid && (startCtrl.dirty || startCtrl.touched)" color="danger" style="margin-left:8px;">
         Data/ora obbligatorie
       </ion-note>
