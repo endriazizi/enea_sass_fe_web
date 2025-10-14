@@ -38,6 +38,8 @@
     </ion-searchbar>
   </div>
 
+
+
   <!-- Pull to refresh -->
   <ion-refresher slot="fixed" (ionRefresh)="load($event)">
     <ion-refresher-content></ion-refresher-content>
@@ -48,9 +50,17 @@
     {{ error() }}
   </div>
 
+  <ion-button (click)="testToast()">Test toast</ion-button>
+
   <!-- Lista -->
-  <ion-list *ngIf="!error()">
-    <ion-item button detail="false" *ngFor="let r of rows(); trackBy: trackById">
+<ion-list *ngIf="!error()">
+    <!-- <ion-item button detail="false" *ngFor="let r of rows(); trackBy: trackById">  -->
+      <!-- === INIZIO MODIFICA STEP 4 — bottone azioni per riga === -->
+<ion-item button detail="false" *ngFor="let r of rows(); trackBy: trackById"> 
+<!-- ...contenuti esistenti della riga... -->
+<ion-buttons slot="end">
+<ion-button (click)="openStatusActions(r)">Azioni</ion-button>
+</ion-buttons>
       <ion-label>
         <div style="display:flex; align-items:center; gap:6px;">
           <b>{{ r.customer_first || '—' }} {{ r.customer_last || '' }}</b>

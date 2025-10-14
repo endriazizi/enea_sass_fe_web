@@ -73,6 +73,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes),
     provideIonicAngular(),
+    
     provideHttpClient(withInterceptors([authInterceptor, apiErrorInterceptor])),
     { provide: API_URL, useValue: environment.apiUrl },
     {

@@ -2,19 +2,37 @@
 // Lista Prenotazioni (Admin) — filtri rapidi + ricerca + refresher.
 // ATTENZIONE: questo file NON deve contenere HTML. Il template è esterno.
 
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { NgFor, NgIf, DatePipe, AsyncPipe } from '@angular/common';
 import {
-  IonHeader, IonToolbar, IonTitle, IonContent, IonList, IonItem,
-  IonLabel, IonBadge, IonButtons, IonButton, IonIcon, IonRefresher,
-  IonRefresherContent, IonSearchbar, IonSegment, IonSegmentButton
+  IonHeader,
+  IonToolbar,
+  IonTitle,
+  IonContent,
+  IonList,
+  IonItem,
+  IonLabel,
+  IonBadge,
+  IonButtons,
+  IonButton,
+  IonIcon,
+  IonRefresher,
+  IonRefresherContent,
+  IonSearchbar,
+  IonSegment,
+  IonSegmentButton,
 } from '@ionic/angular/standalone';
 import { RouterLink } from '@angular/router';
+
+// === INIZIO MODIFICA STEP 4 — imports ===
+import { ModalController, ToastController } from '@ionic/angular';
+import { StatusActionModalComponent } from './_components/status-action.modal';
+// === FINE MODIFICA STEP 4 ===
 
 import {
   ReservationsApi,
   Reservation,
-  ReservationStatus
+  ReservationStatus,
 } from '../../core/reservations/reservations.service';
 
 import { addDays, fmtDate, todayISO } from '../../shared/utils.date';
@@ -25,15 +43,91 @@ import { addDays, fmtDate, todayISO } from '../../shared/utils.date';
   templateUrl: './reservations-list.page.html', // 👈 Template esterno
   imports: [
     // Angular
-    NgFor, NgIf, DatePipe, AsyncPipe, RouterLink,
+    NgFor,
+    NgIf,
+    DatePipe,
+    AsyncPipe,
+    RouterLink,
     // Ionic
-    IonHeader, IonToolbar, IonTitle, IonContent, IonList, IonItem,
-    IonLabel, IonBadge, IonButtons, IonButton, IonIcon, IonRefresher,
-    IonRefresherContent, IonSearchbar, IonSegment, IonSegmentButton
+    IonHeader,
+    IonToolbar,
+    IonTitle,
+    IonContent,
+    IonList,
+    IonItem,
+    IonLabel,
+    IonBadge,
+    IonButtons,
+    IonButton,
+    IonIcon,
+    IonRefresher,
+    IonRefresherContent,
+    IonSearchbar,
+    IonSegment,
+    IonSegmentButton,
   ],
+   providers: [ModalController, ToastController], // ✅
 })
 export class ReservationsListPage {
   private api = inject(ReservationsApi);
+
+  // === INIZIO MODIFICA STEP 4 — ctor deps ===
+  constructor(
+    /* ...esistenti... */
+    private modalCtrl: ModalController,
+    private toast: ToastController
+  ) {}
+  // === FINE MODIFICA STEP 4 ===
+
+async testToast() {
+  (await this.toast.create({ message: 'Toast OK 👍', duration: 1200 })).present();
+}
+
+
+
+  // === INIZIO MODIFICA STEP 4 — open modal ===
+async openStatusActions(resv: any) {
+  const modal = await this.modalCtrl.create({
+    component: StatusActionModalComponent,
+    componentProps: { reservationId: resv.id },
+    backdropDismiss: false, // 👈 niente chiusura accidentale
+  });
+  await modal.present();
+
+  // Usa onDidDismiss (più affidabile per recuperare i dati)
+  const { data, role } = await modal.onDidDismiss();
+  console.log('[openStatusActions] role,data →', role, data);
+
+  if (role !== 'confirm' || !data) {
+    (await this.toast.create({ message: 'Chiuso senza modifiche', duration: 900 })).present();
+    return;
+  }
+
+  const { action, reason } = data as { action: 'accept'|'reject'|'cancel'; reason?: string };
+  console.log('[openStatusActions] PUT /status →', resv.id, action, reason);
+
+  // Toast di “pre-invio” per capire se arriviamo qui
+  (await this.toast.create({ message: 'Invio azione...', duration: 800 })).present();
+
+  this.api.updateStatus(resv.id, action, reason).subscribe({
+    next: async (res) => {
+      console.log('[openStatusActions] PUT OK →', res);
+      await this.load();
+      (await this.toast.create({ message: 'Stato aggiornato ✅', duration: 1500 })).present();
+    },
+    error: async (err) => {
+      console.error('[openStatusActions] PUT ERR →', err);
+      (await this.toast.create({
+        message: `Errore: ${err?.error?.error || err.message}`,
+        duration: 2500,
+      })).present();
+    }
+  });
+}
+
+// === FINE MODIFICA STEP 4 ===
+
+
 
   // Stato filtri (signals)
   rangePreset = signal<'today' | '7d' | 'all'>('today');
@@ -62,11 +156,16 @@ export class ReservationsListPage {
   // UI helper — colore badge per stato
   getStatusColor(s: ReservationStatus) {
     switch (s) {
-      case 'pending': return 'warning';
-      case 'accepted': return 'success';
-      case 'rejected': return 'danger';
-      case 'cancelled': return 'medium';
-      default: return 'medium';
+      case 'pending':
+        return 'warning';
+      case 'accepted':
+        return 'success';
+      case 'rejected':
+        return 'danger';
+      case 'cancelled':
+        return 'medium';
+      default:
+        return 'medium';
     }
   }
 
@@ -118,5 +217,7 @@ export class ReservationsListPage {
     }
   }
 
-  trackById(_i: number, r: Reservation) { return r.id; }
+  trackById(_i: number, r: Reservation) {
+    return r.id;
+  }
 }

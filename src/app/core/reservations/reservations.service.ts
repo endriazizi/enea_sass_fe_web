@@ -105,10 +105,23 @@ export interface CountByStatusResponse {
 }
 // === FINE MODIFICA ===
 
+  // === INIZIO MODIFICA STEP 4 — metodo updateStatus ===
+export type ReservationAction = 'accept' | 'reject' | 'cancel';
+
 @Injectable({ providedIn: 'root' })
 export class ReservationsApi {
   private http = inject(HttpClient);
   private base = inject(API_URL); // es. '/api'
+
+
+
+
+
+updateStatus(id: number, action: ReservationAction, reason?: string) {
+  const url = `${this.base}/reservations/${id}/status`; // 👉 /api/reservations/:id/status
+  return this.http.put<{ ok: boolean; reservation: any }>(url, { action, reason });
+}
+// === FINE MODIFICA STEP 4 ===
 
   // ---------------------- Reservations ----------------------
 
@@ -161,7 +174,7 @@ export class ReservationsApi {
   //    - Ritorna { pending, accepted, rejected, cancelled, total }
   countByStatus(params: { from?: string; to?: string }) {
     const httpParams = new HttpParams({ fromObject: cleanParams(params) });
-    return this.http.get<CountByStatusResponse>(`${this.base}/reservations/count-by-status`, {
+    return this.http.get<CountByStatusResponse>(`${this.base}/reservations/support/count-by-status`, {
       params: httpParams
     });
   }
