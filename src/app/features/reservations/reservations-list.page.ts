@@ -4,6 +4,7 @@
 
 import { Component, computed, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { NgFor, NgIf, DatePipe, AsyncPipe } from '@angular/common';
+
 import {
   IonHeader,
   IonToolbar,
@@ -22,7 +23,8 @@ import {
   IonSegment,
   IonSegmentButton,
 } from '@ionic/angular/standalone';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink,NavigationEnd } from '@angular/router';
+
 
 // === INIZIO MODIFICA STEP 4 — imports ===
 import { ModalController, ToastController } from '@ionic/angular';
@@ -36,6 +38,9 @@ import {
 } from '../../core/reservations/reservations.service';
 
 import { addDays, fmtDate, todayISO } from '../../shared/utils.date';
+
+
+import { filter, map, distinctUntilChanged, Subscription } from 'rxjs';
 
 @Component({
   standalone: true,
@@ -70,6 +75,12 @@ import { addDays, fmtDate, todayISO } from '../../shared/utils.date';
 })
 export class ReservationsListPage {
   private api = inject(ReservationsApi);
+    private router = inject(Router);        // ADD
+  private navSub?: Subscription;          // ADD
+  private firstAutoLoadDone = false;      // ADD
+   private sub?: Subscription;
+
+
 
   // === INIZIO MODIFICA STEP 4 — ctor deps ===
   constructor(
@@ -78,6 +89,35 @@ export class ReservationsListPage {
     private toast: ToastController
   ) {}
   // === FINE MODIFICA STEP 4 ===
+
+// ADD: carica all'inizio e quando torni su /reservations
+ngOnInit() {
+    // primo caricamento
+    this.load();
+
+    // ricarica quando torni su /reservations
+    this.sub = this.router.events.pipe(
+      filter(e => e instanceof NavigationEnd),
+      map(() => this.router.url),
+      map(url => url.split('?')[0]),               // ignora query
+      distinctUntilChanged()
+    ).subscribe(url => {
+      if (url === '/reservations') this.load();
+    });
+  }
+
+ngOnDestroy() {
+  this.navSub?.unsubscribe();
+}
+
+// ADD: evita doppi load ravvicinati (es. ngOnInit + ionViewWillEnter)
+private safeAutoLoad() {
+  if (this.loading()) return;         // se già sta caricando, salta
+  this.load();
+}
+
+
+
 
 async testToast() {
   (await this.toast.create({ message: 'Toast OK 👍', duration: 1200 })).present();
@@ -130,7 +170,9 @@ async openStatusActions(resv: any) {
 
 
   // Stato filtri (signals)
-  rangePreset = signal<'today' | '7d' | 'all'>('today');
+  // rangePreset = signal<'today' | '7d' | 'all'>('today');
+    // CHANGE: preset default → 'all'
+rangePreset = signal<'today' | '7d' | 'all'>('all');
   status = signal<ReservationStatus | 'all'>('all');
   q = signal<string>('');
 

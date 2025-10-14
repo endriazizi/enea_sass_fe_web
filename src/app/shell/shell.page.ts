@@ -2,7 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { CommonModule, NgFor } from '@angular/common';
 import {
   IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonMenuButton,
-  IonSplitPane, IonMenu, IonContent, IonList, IonMenuToggle, IonItem, IonIcon, IonLabel, IonBadge } from '@ionic/angular/standalone';
+  IonSplitPane, IonMenu, IonContent, IonList, IonMenuToggle, IonItem, IonIcon, IonLabel, IonBadge, 
+  IonRouterOutlet} from '@ionic/angular/standalone';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { ReservationsApi } from '../core/reservations/reservations.service';
@@ -28,7 +29,7 @@ interface MenuItem {
     CommonModule, NgFor, RouterLink, RouterLinkActive,
     // Ionic
     IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonMenuButton,
-    IonSplitPane, IonMenu, IonContent, IonList, IonMenuToggle, IonItem, IonIcon, IonLabel,
+    IonSplitPane, IonMenu, IonContent, IonList, IonMenuToggle, IonItem, IonIcon, IonLabel,IonRouterOutlet,
     // Router outlet
     RouterOutlet,
   ],
