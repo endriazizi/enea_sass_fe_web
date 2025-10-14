@@ -26,6 +26,8 @@ import { authGuard } from './core/auth/auth.guard';
 import { AuthService } from './core/auth/auth.service';
 import { registerAppIcons } from './icons';
 
+import { LOCALE_ID } from '@angular/core';
+
 // Registra le icone una volta all’avvio (necessario per <ion-icon name="...">)
 registerAppIcons();
 
@@ -73,6 +75,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes),
     provideIonicAngular(),
+        {provide: LOCALE_ID, useValue: 'it-IT' },
     
     provideHttpClient(withInterceptors([authInterceptor, apiErrorInterceptor])),
     { provide: API_URL, useValue: environment.apiUrl },

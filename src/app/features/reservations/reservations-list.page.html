@@ -26,6 +26,21 @@
       <ion-segment-button value="cancelled">Cancellate</ion-segment-button>
     </ion-segment>
 
+<div style="
+  display:flex; align-items:center; gap:8px;
+  padding: 6px 12px; font-size:12px; opacity:.8;">
+  <ion-icon name="calendar-outline"></ion-icon>
+  <span>{{ rangeLabel() }}</span>
+  <ion-badge *ngIf="resultsCount()">{{ resultsCount() }}</ion-badge>
+</div>
+<div style="
+  margin-top:6px; padding:6px 0;
+  display:flex; align-items:center; gap:8px;
+  font-size:12px; opacity:.85;">
+  <ion-icon name="calendar-outline"></ion-icon>
+  <span>Oggi, {{ todayLabel() }}</span>
+</div>
+
     <div style="height: 8px;"></div>
 
     <ion-searchbar
@@ -74,7 +89,11 @@
         </div>
 
         <div style="font-size: 12px; margin-top:2px; opacity:.8;">
-          {{ r.start_at | date:'short' }} → {{ r.end_at | date:'short' }}
+          <!-- {{ r.start_at | date:'short' }} → {{ r.end_at | date:'short' }} -->
+
+  {{ r.start_at | date:'EEEE dd/MM/yyyy h:mm a':'':'it-IT' }}
+  →
+  {{ r.end_at   | date:'EEEE dd/MM/yyyy, h:mm a':'':'it-IT' }}
           <span *ngIf="r.table_number"> &middot; Tavolo {{ r.table_number }}</span>
         </div>
 

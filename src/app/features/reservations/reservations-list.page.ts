@@ -42,6 +42,7 @@ import { addDays, fmtDate, todayISO } from '../../shared/utils.date';
 
 import { filter, map, distinctUntilChanged, Subscription } from 'rxjs';
 
+
 @Component({
   standalone: true,
   selector: 'app-reservations-list',
@@ -73,7 +74,7 @@ import { filter, map, distinctUntilChanged, Subscription } from 'rxjs';
   ],
    providers: [ModalController, ToastController], // ✅
 })
-export class ReservationsListPage {
+export class ReservationsListPage implements OnInit, OnDestroy {
   private api = inject(ReservationsApi);
     private router = inject(Router);        // ADD
   private navSub?: Subscription;          // ADD
@@ -89,6 +90,35 @@ export class ReservationsListPage {
     private toast: ToastController
   ) {}
   // === FINE MODIFICA STEP 4 ===
+
+  today = signal(new Date());
+  todayLabel = computed(() =>
+    new Intl.DateTimeFormat('it-IT', {
+      weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'
+    }).format(this.today())
+  );
+
+
+ // 👇 etichetta compatta del range corrente
+  rangeLabel = computed(() => {
+    const p = this.rangePreset();
+    const fmt = (d: Date) =>
+      new Intl.DateTimeFormat('it-IT', {
+        weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'
+      }).format(d);
+
+    const today = new Date();
+
+    if (p === 'today') return `Oggi, ${fmt(today)}`;
+    if (p === '7d') {
+      const from = addDays(new Date(), -7);
+      return `${fmt(from)} → ${fmt(today)}`;
+    }
+    return 'Tutte le date';
+  });
+
+  resultsCount = computed(() => this.rows().length);
+  
 
 // ADD: carica all'inizio e quando torni su /reservations
 ngOnInit() {
@@ -158,6 +188,7 @@ async openStatusActions(resv: any) {
     error: async (err) => {
       console.error('[openStatusActions] PUT ERR →', err);
       (await this.toast.create({
+
         message: `Errore: ${err?.error?.error || err.message}`,
         duration: 2500,
       })).present();
