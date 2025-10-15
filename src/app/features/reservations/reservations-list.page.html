@@ -41,6 +41,15 @@
   <span>Oggi, {{ todayLabel() }}</span>
 </div>
 
+
+<div style="padding: 12px; display:flex; gap:8px; flex-wrap:wrap;">
+  <ion-button fill="outline" size="small" (click)="load()">Ricarica</ion-button>
+  <ion-button size="small" (click)="printPlacecardsToday()">Segnaposti (oggi)</ion-button>
+    <ion-button size="small" [disabled]="printing()" (click)="printTodayThermal()">
+    {{ printing() ? 'Stampa…' : 'Stampa termica (oggi)' }}
+  </ion-button>
+</div>
+
     <div style="height: 8px;"></div>
 
     <ion-searchbar
@@ -65,7 +74,7 @@
     {{ error() }}
   </div>
 
-  <ion-button (click)="testToast()">Test toast</ion-button>
+  <!-- <ion-button (click)="testToast()">Test toast</ion-button> -->
 
   <!-- Lista -->
 <ion-list *ngIf="!error()">

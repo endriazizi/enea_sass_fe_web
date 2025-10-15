@@ -81,6 +81,66 @@ export class ReservationsListPage implements OnInit, OnDestroy {
   private firstAutoLoadDone = false;      // ADD
    private sub?: Subscription;
 
+// PRINTER STRAT
+
+   printing = signal(false);
+
+async printTodayThermal() {
+  if (this.printing()) return;
+  this.printing.set(true);
+  try {
+    const today = new Date();
+    const y = today.getFullYear();
+    const m = String(today.getMonth() + 1).padStart(2, '0');
+    const d = String(today.getDate()).padStart(2, '0');
+    const date = `${y}-${m}-${d}`;
+
+    // se vuoi rispettare il filtro di stato corrente:
+    const status = this.status(); // 'all' | 'pending' | ...
+
+    const res = await this.api.printDaily({ date, status }).toPromise();
+    console.log('[PRINT] daily →', res);
+    (await this.toast.create({
+      message: res?.ok
+        ? `Job inviato alla termica${res?.printed_count ? ` (${res.printed_count} righe)` : ''}`
+        : 'Invio stampante fallito',
+      duration: 1800
+    })).present();
+  } catch (err: any) {
+    console.error('[PRINT] error', err);
+    (await this.toast.create({
+      message: `Errore stampa: ${err?.error?.error || err?.message || 'unknown'}`,
+      duration: 2500
+    })).present();
+  } finally {
+    this.printing.set(false);
+  }
+}
+
+
+
+async printPlacecardsToday() {
+  const today = new Date();
+  const date = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+
+  (await this.toast.create({ message: 'Invio stampa segnaposti…', duration: 1000 })).present();
+
+  this.api.printPlacecards(date, 'accepted').subscribe({
+    next: async (_res: any) => {
+      (await this.toast.create({ message: 'Segnaposti inviati alla stampante ✅', duration: 1500 })).present();
+    },
+    error: async (err) => {
+      console.error('printPlacecardsToday ERR', err);
+      (await this.toast.create({
+        message: `Errore stampa: ${err?.error?.error || err.message}`,
+        duration: 2500
+      })).present();
+    }
+  });
+}
+// PRINTER END
+
+
 
 
   // === INIZIO MODIFICA STEP 4 — ctor deps ===
@@ -89,6 +149,9 @@ export class ReservationsListPage implements OnInit, OnDestroy {
     private modalCtrl: ModalController,
     private toast: ToastController
   ) {}
+
+
+  
   // === FINE MODIFICA STEP 4 ===
 
   today = signal(new Date());
@@ -135,6 +198,8 @@ ngOnInit() {
       if (url === '/reservations') this.load();
     });
   }
+
+
 
 ngOnDestroy() {
   this.navSub?.unsubscribe();
@@ -203,7 +268,7 @@ async openStatusActions(resv: any) {
   // Stato filtri (signals)
   // rangePreset = signal<'today' | '7d' | 'all'>('today');
     // CHANGE: preset default → 'all'
-rangePreset = signal<'today' | '7d' | 'all'>('all');
+rangePreset = signal<'today' | '7d' | 'all'>('today');
   status = signal<ReservationStatus | 'all'>('all');
   q = signal<string>('');
 
@@ -225,6 +290,9 @@ rangePreset = signal<'today' | '7d' | 'all'>('all');
   loading = signal(false);
   error = signal<string | null>(null);
   rows = signal<Reservation[]>([]);
+
+
+  
 
   // UI helper — colore badge per stato
   getStatusColor(s: ReservationStatus) {

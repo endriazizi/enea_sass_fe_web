@@ -116,6 +116,23 @@ export class ReservationsApi {
 
 
 
+// PRINTER API ACLL  
+// ...import HttpClient ecc.
+printDaily(payload: { date?: string; status?: string } = {}) {
+  // usa lo stesso baseUrl delle altre chiamate, ad es. '/api'
+  return this.http.post<{ ok: boolean; job_id?: string; printed_count?: number }>(
+    `${this.base}/reservations/print/daily`,
+    payload
+  );
+}
+
+printPlacecards(date: string, status: string = 'accepted', qrBaseUrl?: string) {
+  return this.http.post(`${this.base}/reservations/print/placecards`, {
+    date, status, qr_base_url: qrBaseUrl
+  });
+}
+
+
 
 updateStatus(id: number, action: ReservationAction, reason?: string) {
   const url = `${this.base}/reservations/${id}/status`; // 👉 /api/reservations/:id/status
@@ -203,5 +220,7 @@ function toStringParams(q: ReservationQuery): Record<string, string> {
   if (q.q) out['q'] = String(q.q);
   return out;
 }
+
+
 
 

@@ -1,19 +1,5 @@
 // src/app/features/reservations/new-reservation.page.ts
-// Pagina: Nuova prenotazione (Admin)
-//
-// Stile: commenti lunghi, log chiari e puntuali.
-// LOGICA:
-// - Carico le SALE all’avvio (GET /api/rooms).
-// - Quando l’utente seleziona una SALA → carico i TAVOLI di quella sala (GET /api/tables/by-room/:id).
-// - start_at è una ISO string (UTC) generata dai bottoni rapidi o dal datetime inline.
-// - end_at non la chiediamo: la calcola il BE secondo regole da env (pranzo/cena).
-// - In caso di successo → redirect alla LISTA prenotazioni (/reservations).
-//
-// NOTE IMPORTANTI:
-// - Usa il service ReservationsApi dal path CORRETTO.
-// - La select Tavoli è disabilitata finché non selezioni la Sala o finché la lista tavoli è vuota.
-
-import { Component, inject, signal, computed } from '@angular/core';
+import { Component, inject, signal, computed, OnDestroy } from '@angular/core';
 import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -25,7 +11,7 @@ import {
   IonContent, IonHeader, IonToolbar, IonTitle,
   IonItem, IonLabel, IonInput, IonButton, IonSelect, IonSelectOption,
   IonTextarea, IonDatetime, IonNote, IonList,
-  IonSegment, IonSegmentButton
+  IonSegment, IonSegmentButton, IonIcon
 } from '@ionic/angular/standalone';
 
 // ⚠️ IMPORT del service
@@ -42,10 +28,10 @@ import { ReservationsApi, Room, Table } from '../../core/reservations/reservatio
     IonContent, IonHeader, IonToolbar, IonTitle,
     IonItem, IonLabel, IonInput, IonButton, IonSelect, IonSelectOption,
     IonTextarea, IonDatetime, IonNote, IonList,
-    IonSegment, IonSegmentButton
+    IonSegment, IonSegmentButton, IonIcon
   ]
 })
-export class NewReservationPage {
+export class NewReservationPage implements OnDestroy {
   private fb = inject(FormBuilder);
   private api = inject(ReservationsApi);
   private router = inject(Router);
@@ -69,6 +55,30 @@ export class NewReservationPage {
     notes         : ['']
   });
 
+
+// Forza MAIUSCOLO live su un controllo del form (nome, cognome, note)
+forceUpper(ctrl: 'customer_first' | 'customer_last' | 'notes', ev: any) {
+  const raw = (ev?.detail?.value ?? '').toString();
+  const upper = raw.toLocaleUpperCase('it-IT');
+  if (raw !== upper) {
+    this.form.patchValue({ [ctrl]: upper } as any, { emitEvent: false });
+  }
+}
+
+  // Stepper coperti
+  minParty = 1;
+  maxParty = 20;
+  incParty() {
+    const cur = Number(this.form.value.party_size || 1);
+    const next = Math.min(this.maxParty, cur + 1);
+    this.form.patchValue({ party_size: next });
+  }
+  decParty() {
+    const cur = Number(this.form.value.party_size || 1);
+    const next = Math.max(this.minParty, cur - 1);
+    this.form.patchValue({ party_size: next });
+  }
+
   // === Selettore veloce data/ora ==================================================
   // 7 giorni (oggi → +6)
   days = signal<{ iso: string; weekday: string; day: string; month: string }[]>(
@@ -88,7 +98,18 @@ export class NewReservationPage {
   // calendario avanzato (fallback)
   showAdvanced = signal(false);
 
-  // label umana tipo "martedì 14/10/2025"
+  // Etichetta “Oggi: martedì 14/10/2025”
+  now = signal(new Date());
+  private clock?: any;
+  graceMinutes = 10; // margine per slot troppo vicini
+
+  todayLabel = computed(() =>
+    new Intl.DateTimeFormat('it-IT', {
+      weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'
+    }).format(this.now())
+  );
+
+  // label umana per il giorno selezionato
   selectedDateHuman = computed(() =>
     new Intl.DateTimeFormat('it-IT', {
       weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'
@@ -102,6 +123,30 @@ export class NewReservationPage {
     return t ? `${d}T${t}:00` : `${d}T12:00:00`; // default mezzogiorno
   });
 
+  // Utility giorno “oggi” in YYYY-MM-DD
+  private todayISO(): string {
+    const d = this.now();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${dd}`;
+  }
+  isToday(dateISO: string) {
+    return dateISO === this.todayISO();
+  }
+
+  // true se lo slot è passato (solo per oggi), con margine
+  isSlotDisabled(dateISO: string, hhmm: string): boolean {
+    if (!this.isToday(dateISO)) return false;
+    const [h, m] = hhmm.split(':').map(Number);
+    const slotMin = h * 60 + m;
+
+    const now = this.now();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+
+    return slotMin <= nowMin + this.graceMinutes;
+  }
+
   onSelectDate(ev: CustomEvent) {
     const val = (ev.detail as any).value as string;
     this.selectedDateISO.set(val);
@@ -110,6 +155,9 @@ export class NewReservationPage {
   }
 
   onSelectTime(t: string) {
+    // Evita click su slot disabilitati (es. race UI/clock)
+    if (this.isSlotDisabled(this.selectedDateISO(), t)) return;
+
     this.selectedTime.set(t);
     // Combino data + ora locale e salvo in ISO UTC nel form
     const isoUTC = localDateTimeToUTCISO(this.selectedDateISO(), t);
@@ -168,6 +216,13 @@ export class NewReservationPage {
     this.form.get('start_at')!.valueChanges.subscribe(v =>
       console.log('⏰ [NewReservation] start_at →', v)
     );
+
+    // 4) Clock per aggiornare "adesso" (disabilita/abilita slot dinamicamente)
+    this.clock = setInterval(() => this.now.set(new Date()), 60_000);
+  }
+
+  ngOnDestroy() {
+    if (this.clock) clearInterval(this.clock);
   }
 
   async loadRooms() {
