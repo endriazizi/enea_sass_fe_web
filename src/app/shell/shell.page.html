@@ -36,7 +36,8 @@
             <ion-label>{{ item.label }}</ion-label>
                         <!-- === INIZIO MODIFICA (badge "In attesa") === -->
             <!-- ✅ Aggiunto: se la voce è la lista prenotazioni (item.badge true) mostro il badge -->
-            <ion-badge *ngIf="item.badge && pendingToday() > 0" slot="end" color="warning">
+
+              <ion-badge *ngIf="item.badge && pendingToday() >= 0" slot="end" color="warning">
               {{ pendingToday() }}
             </ion-badge>
             <!-- === FINE MODIFICA === -->
